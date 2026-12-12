@@ -16,6 +16,10 @@ class MapController {
         this.animationTimer = null;
         this.activePopup = null;
         this.followVehicleEnabled = false;
+        this.deviceLocationTracking = false;
+        this.deviceLocationMarker = null;
+        this.deviceLocationAccuracyCircle = null;
+        this.hasDeviceLocationFix = false;
         this.init();
     }
 
@@ -93,6 +97,7 @@ class MapController {
     }
 
     toggleVehicleTracking() {
+        if (this.deviceLocationTracking) return;
         this.followVehicleEnabled = !this.followVehicleEnabled;
         this.updateVehicleTrackingControl();
         if (this.followVehicleEnabled && this.vehicleMarker && this.map) {
@@ -105,11 +110,64 @@ class MapController {
         const key = this.followVehicleEnabled ? 'map.stop_following' : 'map.follow_vehicle';
         this.followVehicleButton.textContent = window.i18n ? window.i18n.t(key) : key;
         this.followVehicleButton.setAttribute('aria-pressed', String(this.followVehicleEnabled));
+        this.followVehicleButton.disabled = this.deviceLocationTracking;
+    }
+
+    setDeviceLocationTracking(enabled) {
+        this.deviceLocationTracking = enabled;
+        if (enabled && this.followVehicleEnabled) {
+            this.followVehicleEnabled = false;
+        }
+        this.updateVehicleTrackingControl();
+    }
+
+    updateDeviceLocation(coords, accuracy = 0) {
+        if (!this.map) return;
+
+        if (!this.deviceLocationMarker) {
+            this.deviceLocationAccuracyCircle = L.circle(coords, {
+                radius: Math.max(accuracy || 0, 10),
+                color: '#38bdf8',
+                weight: 1,
+                fillColor: '#38bdf8',
+                fillOpacity: 0.12
+            }).addTo(this.map);
+            this.deviceLocationMarker = L.circleMarker(coords, {
+                radius: 8,
+                color: '#ffffff',
+                weight: 3,
+                fillColor: '#0284c7',
+                fillOpacity: 1
+            }).addTo(this.map);
+        } else {
+            this.deviceLocationAccuracyCircle.setLatLng(coords);
+            this.deviceLocationAccuracyCircle.setRadius(Math.max(accuracy || 0, 10));
+            this.deviceLocationMarker.setLatLng(coords);
+        }
+
+        if (!this.hasDeviceLocationFix) {
+            this.map.setView(coords, Math.max(this.map.getZoom(), 16), { animate: false });
+            this.hasDeviceLocationFix = true;
+        } else {
+            this.map.panTo(coords, { animate: false });
+        }
+    }
+
+    clearDeviceLocation() {
+        if (this.map && this.deviceLocationAccuracyCircle) {
+            this.map.removeLayer(this.deviceLocationAccuracyCircle);
+        }
+        if (this.map && this.deviceLocationMarker) {
+            this.map.removeLayer(this.deviceLocationMarker);
+        }
+        this.deviceLocationAccuracyCircle = null;
+        this.deviceLocationMarker = null;
+        this.hasDeviceLocationFix = false;
     }
 
     updateVehiclePosition(coords) {
         this.vehicleMarker.setLatLng(coords);
-        if (this.followVehicleEnabled && this.map) {
+        if (this.followVehicleEnabled && !this.deviceLocationTracking && this.map) {
             this.map.panTo(coords, { animate: false });
         }
     }

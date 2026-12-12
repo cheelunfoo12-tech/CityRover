@@ -4,6 +4,8 @@
  * Commute Matrix & Hours Spent Calculator, Weather Impact Advisory, and Tourist & Food Discovery
  */
 
+const LOCATION_ROUTE_SNAP_LIMIT_KM = 30;
+
 class CityRoverApp {
     constructor() {
         this.traffic = new TrafficEngine();
@@ -24,6 +26,10 @@ class CityRoverApp {
         this.activeOsrmData = null;
         this.navRenderToken = 0;
         this.commuteChart = null;
+        this.deviceLocationWatchId = null;
+        this.deviceLocationStatusKey = 'nav.location_idle';
+        this.deviceLocationOriginActive = false;
+        this.locationRouteInitialized = false;
 
         document.addEventListener('DOMContentLoaded', () => this.init());
     }
@@ -39,6 +45,7 @@ class CityRoverApp {
             });
         }
         window.i18n.applyToDOM();
+        this.updateDeviceLocationControls();
         window.i18n.onLanguageChange(() => this.refreshLocalizedUI());
 
         // Initialize Map
@@ -90,6 +97,8 @@ class CityRoverApp {
         if (originSelect) {
             originSelect.addEventListener('change', (e) => {
                 this.originNodeId = e.target.value;
+                this.deviceLocationOriginActive = false;
+                this.locationRouteInitialized = false;
                 this.calculateAndRenderNavigation();
                 this.renderDiscoveryList();
                 this.renderMapHotspots();
@@ -101,6 +110,10 @@ class CityRoverApp {
                 this.calculateAndRenderNavigation();
                 this.renderCommuteMatrix();
             });
+        }
+        const deviceLocationButton = document.getElementById('btn-use-device-location');
+        if (deviceLocationButton) {
+            deviceLocationButton.addEventListener('click', () => this.toggleDeviceLocation());
         }
 
         // Clear All Pit Stops Button
@@ -526,6 +539,7 @@ class CityRoverApp {
         }
 
         window.i18n.applyToDOM();
+        this.updateDeviceLocationControls();
         this.mapCtrl.updateVehicleTrackingControl();
         this.updateOnlinePlacesStatus();
         this.populateCityRouteSelects();
@@ -659,6 +673,8 @@ class CityRoverApp {
         this.currentCityId = cityId;
         const city = APP_DATA.cities[cityId];
         if (!city) return;
+        const citySelect = document.getElementById('city-select');
+        if (citySelect) citySelect.value = cityId;
         this.updateGoogleMapsSearchLinks(city);
 
         this.activePitStops = [];
@@ -711,6 +727,137 @@ class CityRoverApp {
         this.weather.fetchLiveWeather(cityId).then(() => this.updateWeatherUI());
     }
 
+    updateDeviceLocationControls() {
+        const button = document.getElementById('btn-use-device-location');
+        const status = document.getElementById('device-location-status');
+        const isTracking = this.deviceLocationWatchId !== null;
+
+        if (button) {
+            button.textContent = window.i18n.t(isTracking ? 'nav.location_stop' : 'nav.location_use');
+            button.setAttribute('aria-pressed', String(isTracking));
+        }
+        if (status) {
+            status.textContent = window.i18n.t(this.deviceLocationStatusKey);
+        }
+    }
+
+    setDeviceLocationStatus(key) {
+        this.deviceLocationStatusKey = key;
+        this.updateDeviceLocationControls();
+    }
+
+    toggleDeviceLocation() {
+        if (this.deviceLocationWatchId !== null) {
+            this.stopDeviceLocationTracking();
+            return;
+        }
+
+        if (!window.isSecureContext) {
+            this.setDeviceLocationStatus('nav.location_secure');
+            return;
+        }
+        if (!navigator.geolocation) {
+            this.setDeviceLocationStatus('nav.location_unsupported');
+            return;
+        }
+
+        this.mapCtrl.setDeviceLocationTracking(true);
+        this.setDeviceLocationStatus('nav.location_waiting');
+        try {
+            this.deviceLocationWatchId = navigator.geolocation.watchPosition(
+                position => this.handleDeviceLocation(position),
+                error => this.handleDeviceLocationError(error),
+                { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 }
+            );
+            this.updateDeviceLocationControls();
+        } catch (error) {
+            this.mapCtrl.setDeviceLocationTracking(false);
+            this.setDeviceLocationStatus('nav.location_error');
+            console.error('Unable to start device location tracking.', error);
+        }
+    }
+
+    stopDeviceLocationTracking(showStatus = true) {
+        if (this.deviceLocationWatchId !== null && navigator.geolocation) {
+            navigator.geolocation.clearWatch(this.deviceLocationWatchId);
+        }
+        this.deviceLocationWatchId = null;
+        this.mapCtrl.setDeviceLocationTracking(false);
+        this.mapCtrl.clearDeviceLocation();
+        this.updateDeviceLocationControls();
+        if (showStatus) this.setDeviceLocationStatus('nav.location_stopped');
+    }
+
+    handleDeviceLocationError(error) {
+        const errorKeys = {
+            1: 'nav.location_denied',
+            2: 'nav.location_unavailable',
+            3: 'nav.location_timeout'
+        };
+        const statusKey = errorKeys[error.code] || 'nav.location_error';
+        if (error.code === 1) {
+            this.stopDeviceLocationTracking(false);
+        }
+        this.setDeviceLocationStatus(statusKey);
+    }
+
+    findNearestRouteNode(coords) {
+        let nearest = null;
+        Object.entries(APP_DATA.cities).forEach(([cityId, city]) => {
+            Object.entries(city.nodes || {}).forEach(([nodeId, node]) => {
+                const distanceKm = this.discovery.calculateDistanceKm(
+                    coords[0],
+                    coords[1],
+                    node.coords[0],
+                    node.coords[1]
+                );
+                if (!nearest || distanceKm < nearest.distanceKm) {
+                    nearest = { cityId, nodeId, distanceKm };
+                }
+            });
+        });
+        return nearest;
+    }
+
+    handleDeviceLocation(position) {
+        const coords = [position.coords.latitude, position.coords.longitude];
+        const accuracy = Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : 0;
+        const nearest = this.findNearestRouteNode(coords);
+
+        if (!nearest || nearest.distanceKm > LOCATION_ROUTE_SNAP_LIMIT_KM) {
+            this.mapCtrl.updateDeviceLocation(coords, accuracy);
+            this.setDeviceLocationStatus('nav.location_outside_network');
+            return;
+        }
+
+        const cityChanged = this.currentCityId !== nearest.cityId;
+        if (cityChanged) this.loadCity(nearest.cityId);
+
+        const city = APP_DATA.cities[nearest.cityId];
+        const currentOrigin = city.nodes[this.originNodeId];
+        const currentOriginDistance = currentOrigin
+            ? this.discovery.calculateDistanceKm(coords[0], coords[1], currentOrigin.coords[0], currentOrigin.coords[1])
+            : Infinity;
+        const switchMarginKm = Math.max(accuracy / 1000, 0.15);
+        const shouldUpdateOrigin = cityChanged ||
+            !this.locationRouteInitialized ||
+            (nearest.nodeId !== this.originNodeId && nearest.distanceKm + switchMarginKm < currentOriginDistance);
+
+        if (shouldUpdateOrigin) {
+            this.originNodeId = nearest.nodeId;
+            this.deviceLocationOriginActive = true;
+            this.locationRouteInitialized = true;
+            const originSelect = document.getElementById('nav-origin-select');
+            if (originSelect) originSelect.value = nearest.nodeId;
+            this.calculateAndRenderNavigation();
+            this.renderDiscoveryList();
+            this.renderMapHotspots();
+        }
+
+        this.mapCtrl.updateDeviceLocation(coords, accuracy);
+        this.setDeviceLocationStatus('nav.location_active');
+    }
+
     updateGoogleMapsSearchLinks(city) {
         const searchLinks = [
             {
@@ -754,6 +901,7 @@ class CityRoverApp {
     }
 
     calculateAndRenderNavigation() {
+        const token = ++this.navRenderToken;
         if (!this.originNodeId || !this.destNodeId || this.originNodeId === this.destNodeId) {
             return;
         }
@@ -779,6 +927,8 @@ class CityRoverApp {
         this.updateRouteEngineBadge(false);
         this.updateNavigationCard(comparison);
 
+        if (this.deviceLocationWatchId !== null || this.deviceLocationOriginActive) return;
+
         // Enhance asynchronously with real OSRM street geometry when online
         const city = APP_DATA.cities[this.currentCityId];
         const originNode = city && city.nodes[this.originNodeId];
@@ -790,7 +940,6 @@ class CityRoverApp {
             ...this.activePitStops.map(stop => [stop.spot.lat, stop.spot.lng]),
             destNode.coords
         ];
-        const token = ++this.navRenderToken;
 
         this.traffic.fetchOsrmRouteGeometry(waypointCoords).then(osrmData => {
             if (token !== this.navRenderToken || !osrmData) return;
