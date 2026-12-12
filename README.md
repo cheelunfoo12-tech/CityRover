@@ -1,6 +1,7 @@
 # CityRover PWA
 
 This folder is a standalone copy of the CityRover web app, configured for installation as a Progressive Web App.
+The layout reflows for narrow phone screens; scroll the page to reach all navigation, commute, discovery and weather content.
 
 ## Test on this computer
 
