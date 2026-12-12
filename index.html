@@ -1,0 +1,577 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CityRover - Urban Traffic, 3D Street View, Weather & Food Navigator</title>
+    <meta name="theme-color" content="#0f172a">
+    <meta name="mobile-web-app-capable" content="yes">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/cityrover-192.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="./icons/cityrover-192.svg">
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" onerror="this.onerror=null;this.href='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css'">
+
+    <!-- MapLibre GL JS CSS (for Real 3D OSM Buildings Fly-Through) -->
+    <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css'">
+
+    <!-- App Custom CSS -->
+    <link rel="stylesheet" href="css/styles.css">
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin="" onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js'"></script>
+
+    <!-- MapLibre GL JS (for Real 3D OSM Buildings Fly-Through) -->
+    <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js'"></script>
+
+    <!-- Three.js (for 3D Street View & First-Person Cruise Simulator) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Chart.js (for Commute Hours Spent Visualizations) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <!-- App Top Bar -->
+    <header class="app-header">
+        <div class="brand-wrapper">
+            <span class="brand-logo-icon">🌐</span>
+            <div>
+                <h1 class="brand-title" data-i18n="app.title">CityRover</h1>
+                <div class="brand-subtitle" data-i18n="app.subtitle">Smart Traffic • 3D Street View • Weather • Food & Discovery</div>
+            </div>
+        </div>
+
+        <div class="header-controls">
+            <!-- Language Selector Switcher -->
+            <div class="lang-select-box" style="display: flex; align-items: center; gap: 6px; font-size: 13px;">
+                <span>🌐</span>
+                <select id="lang-select" style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-color); color: var(--text-main); font-size: 12px; padding: 5px 8px; border-radius: 6px; cursor: pointer;">
+                    <option value="en">English</option>
+                    <option value="zh-CN">简体中文</option>
+                    <option value="zh-TW">繁體中文</option>
+                </select>
+            </div>
+
+            <!-- City Selection -->
+            <div class="city-select-box">
+                <span data-i18n="app.city">📍 City:</span>
+                <select id="city-select">
+                    <optgroup label="Malaysia" data-i18n-label="city.malaysia">
+                    <option value="kuala_lumpur" selected>Kuala Lumpur (KLCC & Bukit Bintang)</option>
+                    <option value="penang">George Town, Penang</option>
+                    <option value="johor_bahru">Johor Bahru (City Centre)</option>
+                    <option value="kota_kinabalu">Kota Kinabalu (Waterfront & Likas)</option>
+                    <option value="kedah">Kedah (Alor Setar)</option>
+                    <option value="kelantan">Kelantan (Kota Bharu)</option>
+                    <option value="melaka">Melaka (Melaka City)</option>
+                    <option value="negeri_sembilan">Negeri Sembilan (Seremban)</option>
+                    <option value="pahang">Pahang (Kuantan)</option>
+                    <option value="perak">Perak (Ipoh)</option>
+                    <option value="taiping">Perak (Taiping)</option>
+                    <option value="kampar">Perak (Kampar)</option>
+                    <option value="kuala_kangsar">Perak (Kuala Kangsar)</option>
+                    <option value="kuala_sepetang">Perak (Kuala Sepetang)</option>
+                    <option value="pangkor">Perak (Pangkor Island)</option>
+                    <option value="lumut">Perak (Lumut)</option>
+                    <option value="pantai_remis">Perak (Pantai Remis)</option>
+                    <option value="perlis">Perlis (Kangar)</option>
+                    <option value="sarawak">Sarawak (Kuching)</option>
+                    <option value="selangor">Selangor (Shah Alam)</option>
+                    <option value="terengganu">Terengganu (Kuala Terengganu)</option>
+                    <option value="putrajaya">Putrajaya (Federal Territory)</option>
+                    <option value="labuan">Labuan (Federal Territory)</option>
+                    </optgroup>
+                </select>
+            </div>
+
+            <!-- Launch 3D Street View -->
+            <button class="btn-open-3d-header" id="btn-open-3d-view">
+                <span>👁️</span> <span data-i18n="app.btn_3d">3D Street View</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="app-container">
+        
+        <!-- Left Control & Intelligence Sidebar -->
+        <aside class="app-sidebar">
+            
+            <!-- Tab Navigation Bar -->
+            <nav class="nav-tabs-bar">
+                <button class="nav-tab-btn active" data-tab="navigation">
+                    <span>🧭</span>
+                    <span data-i18n="tab.navigation">Traffic & Nav</span>
+                </button>
+                <button class="nav-tab-btn" data-tab="commute">
+                    <span>⏱️</span>
+                    <span data-i18n="tab.commute">Commute Hours</span>
+                </button>
+                <button class="nav-tab-btn highlight" data-tab="discovery">
+                    <span>🍜</span>
+                    <span data-i18n="tab.discovery">Tourist & Food</span>
+                </button>
+                <button class="nav-tab-btn" data-tab="weather">
+                    <span>🌦️</span>
+                    <span data-i18n="tab.weather">Weather Impact</span>
+                </button>
+            </nav>
+
+            <!-- Scrollable Tab Content Container -->
+            <div class="tab-content-area">
+
+                <!-- TAB 1: TRAFFIC & NAVIGATION -->
+                <div class="tab-panel active" id="panel-navigation">
+                    
+                    <!-- Route Selection Card -->
+                    <div class="glass-card">
+                        <div class="glass-card-title">
+                            <span data-i18n="nav.planner_title">Route Planner</span>
+                            <span style="font-size: 11px; color: var(--primary-glow);" data-i18n="nav.live_engine">Live Traffic Engine</span>
+                        </div>
+
+                        <div class="route-inputs-group">
+                            <div class="route-input-row">
+                                <span class="input-icon">🟢</span>
+                                <select id="nav-origin-select"></select>
+                            </div>
+
+                            <!-- Waypoints / Multi-Stop Food & Attraction Banner -->
+                            <div class="pitstop-active-banner" id="pitstop-active-banner" style="display: none; flex-direction: column; align-items: stretch; gap: 6px;">
+                                <div style="display: flex; align-items: center; justify-content: space-between;">
+                                    <span class="pitstop-label" id="pitstop-banner-title" data-i18n="nav.pitstop_label">Waypoint / Food Stop</span>
+                                    <button class="btn-clear-pitstop" id="btn-clear-pitstop" title="Remove Food Stop" data-i18n="nav.clear_all_stops">Clear All</button>
+                                </div>
+                                <div id="pitstops-list-wrap" class="pitstops-list-wrap">
+                                    <span class="pitstop-name" id="pitstop-display-name"></span>
+                                </div>
+                            </div>
+
+                            <div class="route-input-row">
+                                <span class="input-icon">🔴</span>
+                                <select id="nav-dest-select"></select>
+                            </div>
+                        </div>
+
+                        <!-- Avoid Traffic Jam Toggle Switch -->
+                        <div class="toggle-row">
+                            <div class="toggle-label-wrap">
+                                <span class="toggle-title" data-i18n="nav.avoid_jams">Avoid Traffic Jams</span>
+                                <span class="toggle-desc" data-i18n="nav.avoid_jams_desc">Automatically reroutes via clear avenues & expressways</span>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-avoid-jams" checked>
+                                <span class="slider-switch"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Rush Hour & Traffic Simulation Slider -->
+                    <div class="glass-card rush-hour-card">
+                        <div class="glass-card-title">
+                            <span data-i18n="nav.simulate_title">Simulate Daily Traffic Flow</span>
+                            <span id="time-display-label" style="color: var(--primary-glow); font-weight: 700;">8:30 AM</span>
+                        </div>
+                        <div class="time-slider-wrap">
+                            <div class="time-slider-header">
+                                <span>6:00 AM</span>
+                                <span>12:00 PM</span>
+                                <span>6:00 PM</span>
+                                <span>11:00 PM</span>
+                            </div>
+                            <input type="range" id="time-of-day-slider" class="time-range-input" min="6" max="23" step="0.5" value="8.5">
+                            <div class="rush-markers">
+                                <span data-i18n="nav.morning_rush">Morning Rush 🚗💥</span>
+                                <span data-i18n="nav.lunch_hour">Lunch Hour</span>
+                                <span data-i18n="nav.evening_rush">Evening Rush 🚗💥</span>
+                                <span data-i18n="nav.night_cruise">Night Cruise</span>
+                            </div>
+                        </div>
+
+                        <!-- Incidents / Detour Trigger -->
+                        <div class="sim-actions-row">
+                            <button class="btn-secondary" id="btn-trigger-incident" data-i18n="nav.btn_incident">⚠️ Trigger Road Incident</button>
+                            <button class="btn-secondary" id="btn-clear-incidents" data-i18n="nav.btn_clear_incidents">Clear Incidents</button>
+                        </div>
+                    </div>
+
+                    <!-- Active Route Metrics -->
+                    <div class="glass-card">
+                        <div class="glass-card-title">
+                            <span data-i18n="nav.route_summary">Active Route Summary</span>
+                            <span id="route-engine-badge" class="route-engine-badge" data-i18n="nav.osrm_sim">Offline Graph</span>
+                        </div>
+                        
+                        <div class="route-metrics-grid">
+                            <div class="metric-box">
+                                <div class="metric-val green" id="route-travel-time">-- min</div>
+                                <div class="metric-lbl" data-i18n="nav.metric_duration">Est. Duration</div>
+                            </div>
+                            <div class="metric-box">
+                                <div class="metric-val" id="route-distance">-- km</div>
+                                <div class="metric-lbl" data-i18n="nav.metric_distance">Distance</div>
+                            </div>
+                            <div class="metric-box">
+                                <div class="metric-val" id="route-avg-speed">-- km/h</div>
+                                <div class="metric-lbl" data-i18n="nav.metric_speed">Avg Speed</div>
+                            </div>
+                        </div>
+
+                        <!-- Jam Avoidance Alert / Savings Banner -->
+                        <div class="jam-savings-banner" id="jam-savings-banner" style="display: none;">
+                            <!-- Populated dynamically -->
+                        </div>
+
+                        <!-- Turn-by-Turn Directions -->
+                        <div class="glass-card-title" style="margin-top: 6px;" data-i18n="nav.turn_by_turn">Street-by-Street Directions</div>
+                        <div class="turn-directions-box">
+                            <ul class="turn-list" id="turn-by-turn-list">
+                                <!-- Populated dynamically -->
+                            </ul>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- TAB 2: COMMUTE & TOTAL HOURS SPENT CALCULATOR -->
+                <div class="tab-panel" id="panel-commute">
+                    <div class="glass-card">
+                        <div class="glass-card-title">
+                            <span data-i18n="commute.analysis_title">Commute Hours Analysis</span>
+                            <span style="font-size: 11px; color: #10b981;" data-i18n="commute.matrix_badge">Multi-Location Matrix</span>
+                        </div>
+
+                        <!-- Summary Statistics -->
+                        <div class="commute-summary-grid">
+                            <div class="commute-stat-box">
+                                <div class="commute-stat-val" id="commute-weekly-hours-total">-- hrs</div>
+                                <div class="commute-stat-lbl" data-i18n="commute.avg_weekly">Avg Weekly Commute</div>
+                            </div>
+                            <div class="commute-stat-box">
+                                <div class="commute-stat-val text-green" id="commute-weekly-hours-saved">-- hrs</div>
+                                <div class="commute-stat-lbl" data-i18n="commute.weekly_saved">Weekly Hours Saved</div>
+                            </div>
+                            <div class="commute-stat-box">
+                                <div class="commute-stat-val text-blue" id="commute-annual-dollars-saved">RM 0</div>
+                                <div class="commute-stat-lbl" data-i18n="commute.annual_saved">Annual Value Saved</div>
+                            </div>
+                        </div>
+
+                        <!-- Custom Address Lookup (Nominatim Malaysia) -->
+                        <div class="commute-address-box">
+                            <div class="commute-address-row">
+                                <input type="text" id="commute-address-input" data-i18n-placeholder="commute.addr_placeholder" placeholder="Search any Malaysian address (e.g. Sunway Pyramid, Mid Valley)...">
+                                <button class="btn-secondary" id="btn-add-commute-address" data-i18n="commute.btn_search_addr">📍 Add Address</button>
+                            </div>
+                            <div id="commute-address-status" class="commute-address-status" role="status" aria-live="polite"></div>
+                        </div>
+                    </div>
+
+                    <!-- Hours Spent Matrix Table -->
+                    <div class="glass-card">
+                        <div class="glass-card-title">
+                            <span data-i18n="commute.matrix_heading">Travel Time From Different Locations</span>
+                            <div style="display: flex; gap: 8px; align-items: center;">
+                                <select id="commute-days-select" style="background: rgba(0,0,0,0.4); border: 1px solid var(--border-color); color: var(--text-main); font-size: 11px; padding: 2px 6px; border-radius: 4px;">
+                                    <option value="5" selected data-i18n="commute.days_5">5 Days / Wk</option>
+                                    <option value="4" data-i18n="commute.days_4">4 Days / Wk</option>
+                                    <option value="3" data-i18n="commute.days_3">3 Days / Wk</option>
+                                </select>
+                                <button class="btn-secondary" id="btn-export-commute-csv" style="padding: 3px 8px; font-size: 11px;" data-i18n="commute.btn_export_csv">📥 Export CSV</button>
+                            </div>
+                        </div>
+                        <div class="table-wrap">
+                            <table class="commute-table">
+                                <thead>
+                                    <tr>
+                                        <th data-i18n="commute.th_origin">Origin Location</th>
+                                        <th data-i18n="commute.th_direct">Direct</th>
+                                        <th data-i18n="commute.th_smart">Smart Bypass</th>
+                                        <th data-i18n="commute.th_trip">Per Trip</th>
+                                        <th data-i18n="commute.th_weekly_std">Weekly (Std)</th>
+                                        <th data-i18n="commute.th_weekly_smart">Weekly (Bypass)</th>
+                                        <th data-i18n="commute.th_reclaimed">Annual Reclaimed</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="commute-matrix-tbody">
+                                    <!-- Populated dynamically -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Weekly Commute Visual Comparison Chart -->
+                    <div class="glass-card">
+                        <div class="glass-card-title" data-i18n="commute.chart_title">Weekly Commute Hours: Standard vs. Smart Bypass</div>
+                        <div class="chart-container-box">
+                            <canvas id="commute-comparison-chart"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Recommended Departure Windows -->
+                    <div class="glass-card">
+                        <div class="glass-card-title" data-i18n="commute.departure_title">Optimal Departure Windows (Avoid Peak Delay)</div>
+                        <div id="departure-window-recommendations" style="display: flex; flex-direction: column; gap: 6px;">
+                            <!-- Populated dynamically -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TAB 3: TOURIST HOTSPOTS & FAMOUS FOOD DISCOVERY (CORE REQUIREMENT) -->
+                <div class="tab-panel" id="panel-discovery">
+                    
+                    <!-- Search & Filter Controls -->
+                    <div class="glass-card">
+                        <div class="discovery-search-wrap">
+                            <span>🔍</span>
+                            <input type="text" id="discovery-search-input" data-i18n-placeholder="disc.search_placeholder" placeholder="Search attractions, ramen, bakery, pastrami, seafood...">
+                        </div>
+
+                        <!-- Food Roulette Generator Button -->
+                        <div style="display: flex; gap: 8px; margin-top: 4px;">
+                            <button class="btn-food-roulette" id="btn-food-roulette" data-i18n="disc.roulette_btn">
+                                🎲 Surprise Me: Food & Hotspot Roulette!
+                            </button>
+                        </div>
+
+                        <div class="online-places-controls">
+                            <button class="btn-secondary" id="btn-load-online-spots" data-i18n="disc.online_button">
+                                🌐 Load online places
+                            </button>
+                            <span id="online-spots-status" role="status" aria-live="polite" data-i18n="disc.online_idle">
+                                Search the selected city area for public map listings. Internet required.
+                            </span>
+                        </div>
+                        <div class="online-places-controls">
+                            <a class="btn-secondary google-maps-search-link" id="google-maps-food-search" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" data-i18n="disc.google_food">
+                                ⭐ Top-rated food on Google Maps
+                            </a>
+                            <a class="btn-secondary google-maps-search-link" id="google-maps-attraction-search" href="https://www.google.com/maps" target="_blank" rel="noopener noreferrer" data-i18n="disc.google_attractions">
+                                📸 Attractions & photo spots
+                            </a>
+                        </div>
+                        <a class="online-places-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" data-i18n="disc.online_attribution">
+                            © OpenStreetMap contributors (ODbL)
+                        </a>
+
+                        <!-- Category Filter Chips -->
+                        <div class="discovery-categories-bar">
+                            <button class="discovery-cat-chip active" data-category="all" data-i18n="disc.cat_all">🌟 All Spots</button>
+                            <button class="discovery-cat-chip" data-category="attraction" data-i18n="disc.cat_attraction">🏛️ Top Attractions</button>
+                            <button class="discovery-cat-chip" data-category="street_food" data-i18n="disc.cat_street_food">🍜 Street Food</button>
+                            <button class="discovery-cat-chip" data-category="food" data-i18n="disc.cat_food">🍣 Local Dining</button>
+                            <button class="discovery-cat-chip" data-category="cafe" data-i18n="disc.cat_cafe">☕ Cafes & Rooftops</button>
+                            <button class="discovery-cat-chip" data-category="favorites" data-i18n="disc.cat_favorites">⭐ My Favorites</button>
+                        </div>
+
+                        <!-- Filter Along Current Route -->
+                        <div class="toggle-row" style="margin-top: 4px; padding-top: 8px; border-top: 1px solid var(--border-color);">
+                            <div class="toggle-label-wrap">
+                                <span class="toggle-title" data-i18n="disc.along_route">Along My Active Route Only</span>
+                                <span class="toggle-desc" data-i18n="disc.along_route_desc">Show spots within 5 minutes detour of current path</span>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-along-route">
+                                <span class="slider-switch"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <!-- Results Count Label -->
+                    <div style="display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--text-muted); padding: 0 4px;">
+                        <span id="discovery-count-label">Loading hotspots...</span>
+                        <span data-i18n="disc.click_hint">Click card to fly on map or preview in 3D</span>
+                    </div>
+
+                    <!-- Hotspots & Food Cards Grid -->
+                    <div class="discovery-cards-grid" id="discovery-cards-grid">
+                        <!-- Populated dynamically with rich cards -->
+                    </div>
+
+                </div>
+
+                <!-- TAB 4: WEATHER FOCUS & ROAD SAFETY -->
+                <div class="tab-panel" id="panel-weather">
+                    <div class="glass-card">
+                        <div class="glass-card-title">
+                            <span data-i18n="weather.live_title">Live Road Weather Advisory</span>
+                            <span style="color: var(--primary-glow); font-size: 11px;" data-i18n="weather.synced_badge">Open-Meteo Synced</span>
+                        </div>
+
+                        <!-- Quick Weather Simulator Chips -->
+                        <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;" data-i18n="weather.test_scenario">Test Weather Scenario:</div>
+                        <div class="weather-sim-bar">
+                            <button class="weather-chip-btn active" data-weather="clear" data-i18n="weather.btn_clear">☀️ Sunny</button>
+                            <button class="weather-chip-btn" data-weather="rain" data-i18n="weather.btn_rain">🌧️ Rain</button>
+                            <button class="weather-chip-btn" data-weather="heavy_rain" data-i18n="weather.btn_heavy_rain">⛈️ Heavy Downpour</button>
+                            <button class="weather-chip-btn" data-weather="fog" data-i18n="weather.btn_fog">🌫️ Fog / Mist</button>
+                            <button class="weather-chip-btn" data-weather="night" data-i18n="weather.btn_night">🌙 Night Cruise</button>
+                        </div>
+
+                        <div id="weather-live-snapshot" class="weather-live-snapshot" style="display: none;"></div>
+                    </div>
+
+                    <!-- 24-Hour Live Weather Forecast Strip -->
+                    <div class="glass-card">
+                        <div class="glass-card-title" data-i18n="weather.hourly_title">24-Hour Live Forecast (Open-Meteo)</div>
+                        <div id="weather-hourly-strip" class="weather-hourly-strip">
+                            <div class="weather-hourly-empty" data-i18n="weather.hourly_offline">Connect to the internet to load live 24-hour temperature and rain probabilities.</div>
+                        </div>
+                    </div>
+
+                    <!-- Road Impact Assessment -->
+                    <div class="glass-card">
+                        <div class="glass-card-title" data-i18n="weather.safety_title">Road Safety & Impact on Speed</div>
+                        
+                        <div class="weather-metrics-list">
+                            <div class="weather-metric-row">
+                                <span data-i18n="weather.lbl_condition">Current Condition:</span>
+                                <span class="wm-val" id="weather-cond-name">Clear & Sunny</span>
+                            </div>
+                            <div class="weather-metric-row">
+                                <span data-i18n="weather.lbl_braking">Braking Distance Factor:</span>
+                                <span class="wm-val" id="weather-brake-dist">0% increase</span>
+                            </div>
+                            <div class="weather-metric-row">
+                                <span data-i18n="weather.lbl_grip">Road Surface Grip:</span>
+                                <span class="wm-val" id="weather-road-grip">100% High Grip</span>
+                            </div>
+                            <div class="weather-metric-row">
+                                <span data-i18n="weather.lbl_visibility">Visibility Horizon:</span>
+                                <span class="wm-val" id="weather-visibility">Optimal (> 10 km)</span>
+                            </div>
+                            <div class="weather-metric-row">
+                                <span data-i18n="weather.lbl_delay">Weather Delay Penalty:</span>
+                                <span class="wm-val" id="weather-time-penalty">Normal Flow</span>
+                            </div>
+                        </div>
+
+                        <div style="background: rgba(0, 0, 0, 0.25); border-radius: 8px; padding: 12px; font-size: 12px; color: #cbd5e1; border-left: 3px solid #38bdf8;">
+                            <strong data-i18n="weather.safety_directive">Safety Directive:</strong>
+                            <p id="weather-road-advice" style="margin-top: 4px; line-height: 1.4;">Optimal driving conditions. Standard braking distance and clear visibility.</p>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </aside>
+
+        <!-- Right Map Display Area -->
+        <section class="app-map-area">
+            <div id="leaflet-map"></div>
+            <div id="map-tile-status" class="map-tile-status" role="status" aria-live="polite" style="display: none;"></div>
+
+            <!-- Floating Status / Legend Overlay -->
+            <div class="map-status-overlay">
+                <div class="traffic-legend">
+                    <span data-i18n="map.traffic_legend">Traffic:</span>
+                    <span><span class="legend-dot dot-clear"></span> <span data-i18n="map.clear">Clear</span></span>
+                    <span><span class="legend-dot dot-moderate"></span> <span data-i18n="map.moderate">Moderate</span></span>
+                    <span><span class="legend-dot dot-jammed"></span> <span data-i18n="map.jammed">Jammed</span></span>
+                </div>
+                <div class="map-tracking-controls">
+                    <button class="map-tracking-button" id="btn-follow-vehicle" type="button" data-i18n="map.follow_vehicle">📍 Follow vehicle</button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- 3D Street View & First-Person Cruise Simulator Modal -->
+    <div class="streetview-modal" id="streetview-modal">
+        <!-- Real 3D OSM Buildings MapLibre Container -->
+        <div id="real3d-canvas-container"></div>
+        <div id="real3d-weather-tint" class="real3d-weather-tint weather-clear"></div>
+
+        <!-- Arcade WebGL Canvas Mount Container -->
+        <div id="streetview-canvas-container" style="display: none;"></div>
+
+        <!-- 3D HUD (Head-Up Display Overlay) -->
+        <div class="hud-overlay">
+            <!-- Top HUD Bar -->
+            <div class="hud-top-bar">
+                <div class="hud-street-badge">
+                    <div class="hud-street-label" data-i18n="hud.active_street">Active Street View</div>
+                    <div class="hud-street-name" id="hud-street-name">Broadway Arterial</div>
+                </div>
+
+                <div class="hud-controls-right">
+                    <button class="btn-hud-control active-mode" id="btn-toggle-3d-mode" data-i18n="hud.mode_real3d">🏙️ Real 3D Buildings</button>
+                    <button class="btn-hud-control" id="btn-drive-camera" data-i18n="hud.cam_hood" style="display: none;">🚘 Hood Cam</button>
+                    <button class="btn-hud-control" id="btn-open-real-streetview" data-i18n="hud.real_streetview">📍 Google Street View</button>
+                    <button class="btn-hud-control" id="btn-audio-mute" data-i18n="hud.sound_on">🔊 Sound On</button>
+                    <button class="btn-hud-control" id="btn-drive-play" data-i18n="hud.btn_pause">⏸️ Pause</button>
+                    <button class="btn-hud-control" id="btn-drive-speed">1.0x Speed</button>
+                    <button class="btn-hud-control btn-hud-close" id="btn-close-3d" data-i18n="hud.btn_exit">✕ Exit 3D View</button>
+                </div>
+            </div>
+
+            <!-- Arcade Turn-by-Turn & Overtake Telemetry Strip -->
+            <div class="hud-turn-banner" id="hud-turn-banner" style="display: none;">
+                <span class="hud-next-turn-text" id="hud-next-turn-text">↱ Next: Jalan Ampang • 140m</span>
+                <div class="hud-progress-track">
+                    <div class="hud-progress-fill" id="hud-progress-fill" style="width: 0%;"></div>
+                </div>
+                <span class="hud-overtake-badge" id="hud-overtake-badge">⚡ 0 Passes</span>
+            </div>
+
+            <!-- Passing Hotspot Quick-Stop Prompt -->
+            <div class="hud-nearby-spot" id="hud-nearby-spot" style="display: none;">
+                <span class="hud-nearby-label" data-i18n="hud.passing_spot">Passing Nearby:</span>
+                <strong id="hud-nearby-spot-name">Jalan Alor</strong>
+                <button class="btn-hud-mini" id="btn-hud-spot-stop" data-i18n="hud.stop_here">👁️ Stop & Inspect</button>
+            </div>
+
+            <!-- Destination Arrival Card -->
+            <div class="hud-arrival-card" id="hud-arrival-card" style="display: none;">
+                <div class="hud-arrival-title" data-i18n="hud.arrived_title">🏁 Arrived at Destination!</div>
+                <div class="hud-arrival-actions">
+                    <button class="btn-hud-control" id="btn-hud-replay" data-i18n="hud.replay_drive">🔁 Replay Drive</button>
+                </div>
+            </div>
+
+            <!-- Bottom HUD Bar -->
+            <div class="hud-bottom-bar">
+                <div class="hud-speedometer">
+                    <div class="hud-speed-val" id="hud-current-speed">48 km/h</div>
+                    <div class="hud-speed-status" id="hud-cruise-status" data-i18n="hud.cruise_active">Cruise Drive Active</div>
+                </div>
+
+                <div class="hud-minimap-container">
+                    <canvas id="hud-minimap-canvas" width="124" height="124"></canvas>
+                </div>
+
+                <div class="hud-hint-pill" data-i18n="hud.keys_hint">
+                    🖱️ Drag / Q-E look • A/D steer lane • W/S speed • C cam • H horn • Space pause
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div class="toast-container" id="toast-container"></div>
+
+    <!-- Application Script Files -->
+    <script src="js/i18n.js"></script>
+    <script src="js/data.js"></script>
+    <script src="js/traffic.js"></script>
+    <script src="js/streetview3d.js"></script>
+    <script src="js/real3dView.js"></script>
+    <script src="js/commuteCalculator.js"></script>
+    <script src="js/weather.js"></script>
+    <script src="js/discovery.js"></script>
+    <script src="js/map.js"></script>
+    <script src="js/app.js"></script>
+    <script>
+        if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./service-worker.js')
+                    .catch(error => console.error('CityRover service worker registration failed:', error));
+            });
+        }
+    </script>
+
+</body>
+</html>
