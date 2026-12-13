@@ -30,6 +30,7 @@ class CityRoverApp {
         this.deviceLocationStatusKey = 'nav.location_idle';
         this.deviceLocationOriginActive = false;
         this.locationRouteInitialized = false;
+        this.deviceLocationCoords = null;
 
         document.addEventListener('DOMContentLoaded', () => this.init());
     }
@@ -782,10 +783,14 @@ class CityRoverApp {
             navigator.geolocation.clearWatch(this.deviceLocationWatchId);
         }
         this.deviceLocationWatchId = null;
+        this.deviceLocationOriginActive = false;
+        this.locationRouteInitialized = false;
+        this.deviceLocationCoords = null;
         this.mapCtrl.setDeviceLocationTracking(false);
         this.mapCtrl.clearDeviceLocation();
         this.updateDeviceLocationControls();
         if (showStatus) this.setDeviceLocationStatus('nav.location_stopped');
+        this.calculateAndRenderNavigation();
     }
 
     handleDeviceLocationError(error) {
@@ -822,6 +827,7 @@ class CityRoverApp {
     handleDeviceLocation(position) {
         const coords = [position.coords.latitude, position.coords.longitude];
         const accuracy = Number.isFinite(position.coords.accuracy) ? position.coords.accuracy : 0;
+        this.deviceLocationCoords = coords;
         const nearest = this.findNearestRouteNode(coords);
 
         if (!nearest || nearest.distanceKm > LOCATION_ROUTE_SNAP_LIMIT_KM) {
@@ -849,11 +855,11 @@ class CityRoverApp {
             this.locationRouteInitialized = true;
             const originSelect = document.getElementById('nav-origin-select');
             if (originSelect) originSelect.value = nearest.nodeId;
-            this.calculateAndRenderNavigation();
-            this.renderDiscoveryList();
-            this.renderMapHotspots();
         }
 
+        this.calculateAndRenderNavigation();
+        this.renderDiscoveryList();
+        this.renderMapHotspots();
         this.mapCtrl.updateDeviceLocation(coords, accuracy);
         this.setDeviceLocationStatus('nav.location_active');
     }
@@ -923,11 +929,9 @@ class CityRoverApp {
         this.activeOsrmData = null;
 
         // Render offline topological routes immediately
-        this.mapCtrl.renderRoutes(comparison, this.traffic.avoidTrafficJam, null);
+        this.mapCtrl.renderRoutes(comparison, this.traffic.avoidTrafficJam, null, this.deviceLocationCoords);
         this.updateRouteEngineBadge(false);
         this.updateNavigationCard(comparison);
-
-        if (this.deviceLocationWatchId !== null || this.deviceLocationOriginActive) return;
 
         // Enhance asynchronously with real OSRM street geometry when online
         const city = APP_DATA.cities[this.currentCityId];
@@ -936,7 +940,7 @@ class CityRoverApp {
         if (!originNode || !destNode) return;
 
         const waypointCoords = [
-            originNode.coords,
+            this.deviceLocationCoords || originNode.coords,
             ...this.activePitStops.map(stop => [stop.spot.lat, stop.spot.lng]),
             destNode.coords
         ];
@@ -944,7 +948,7 @@ class CityRoverApp {
         this.traffic.fetchOsrmRouteGeometry(waypointCoords).then(osrmData => {
             if (token !== this.navRenderToken || !osrmData) return;
             this.activeOsrmData = osrmData;
-            this.mapCtrl.renderRoutes(this.activeComparison, this.traffic.avoidTrafficJam, osrmData);
+            this.mapCtrl.renderRoutes(this.activeComparison, this.traffic.avoidTrafficJam, osrmData, this.deviceLocationCoords);
             this.updateRouteEngineBadge(true);
         });
     }

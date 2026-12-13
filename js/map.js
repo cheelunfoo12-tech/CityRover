@@ -239,7 +239,7 @@ class MapController {
         });
     }
 
-    renderRoutes(comparison, bypassJamsEnabled, osrmData = null) {
+    renderRoutes(comparison, bypassJamsEnabled, osrmData = null, originOverride = null) {
         if (!this.map) return;
         this.clearRoutes();
         if (!comparison) return;
@@ -265,7 +265,7 @@ class MapController {
         if (!activeRoute || !activeRoute.path || !activeRoute.path.length) return;
 
         const straightPath = [
-            activeRoute.path[0].coordsFrom,
+            ...(Array.isArray(originOverride) && originOverride.length >= 2 ? [originOverride] : [activeRoute.path[0].coordsFrom]),
             ...activeRoute.path.map(step => step.coordsTo)
         ];
         const mainPath = (osrmData && Array.isArray(osrmData.geometryCoords) && osrmData.geometryCoords.length > 1)
@@ -283,7 +283,9 @@ class MapController {
             weight: 5
         }).addTo(this.routeLayerGroup);
 
-        const originCoords = activeRoute.path[0].coordsFrom;
+        const originCoords = Array.isArray(originOverride) && originOverride.length >= 2
+            ? originOverride
+            : activeRoute.path[0].coordsFrom;
         const localizedStart = APP_DATA.getNodeName(this.currentCityId, activeRoute.fromNodeId, lang);
         this.addMarker(originCoords, 'S', '#10b981', `${t('map.start_prefix', 'Start:')} ${localizedStart}`, this.routeLayerGroup);
 

@@ -311,6 +311,32 @@ body {
     line-height: 1.45;
 }
 
+#device-location-privacy {
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.device-navigation-next {
+    margin-bottom: 10px;
+    padding: 10px 12px;
+    border-left: 3px solid #38bdf8;
+    border-radius: 6px;
+    background: rgba(14, 116, 144, 0.2);
+    color: var(--text-main);
+    font-size: 13px;
+    line-height: 1.45;
+}
+
+.device-navigation-next[hidden] {
+    display: none;
+}
+
+.turn-item.current {
+    border-left: 3px solid #38bdf8;
+    background: rgba(14, 116, 144, 0.18);
+}
+
 /* Toggle Switch */
 .toggle-row {
     display: flex;

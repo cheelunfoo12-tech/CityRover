@@ -157,6 +157,7 @@
 
                         <div class="device-location-controls">
                             <button class="device-location-button" id="btn-use-device-location" type="button" aria-pressed="false" data-i18n="nav.location_use">📍 Use my location</button>
+                            <span id="device-location-privacy" data-i18n="nav.location_privacy">When enabled, GPS start and destination are sent to OSRM for road routing. Map tiles may reveal the viewed area to OpenStreetMap.</span>
                             <span id="device-location-status" role="status" aria-live="polite"></span>
                         </div>
 
@@ -231,6 +232,7 @@
 
                         <!-- Turn-by-Turn Directions -->
                         <div class="glass-card-title" style="margin-top: 6px;" data-i18n="nav.turn_by_turn">Street-by-Street Directions</div>
+                        <div id="device-navigation-next" class="device-navigation-next" role="status" aria-live="polite" hidden></div>
                         <div class="turn-directions-box">
                             <ul class="turn-list" id="turn-by-turn-list">
                                 <!-- Populated dynamically -->

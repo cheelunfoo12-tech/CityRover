@@ -13,6 +13,6 @@ The local server is bound to this computer only. To install on an Android phone,
 
 The service worker caches the local app shell. Map tiles, CDN libraries, weather, routing and online place data still need an internet connection; the PWA is not a fully offline map.
 
-On the Navigation tab, choose **Use my location** to grant the browser GPS permission and follow your position on the map. GPS requires HTTPS (or localhost for testing). The route starts from the nearest supported road node; raw GPS coordinates are not sent to the route service. Because the online map is centered on your position, OpenStreetMap tile requests can reveal the approximate area being viewed. CityRover includes route networks for selected Malaysian cities, so a position too far from a supported network will be shown without changing the route.
+On the Navigation tab, choose **Use my location** to grant the browser GPS permission and follow your position on the map. GPS requires HTTPS (or localhost for testing). While location routing is enabled, the current GPS position and selected destination are sent to the public OSRM routing service to calculate real-road geometry and directions. OpenStreetMap also receives map-tile requests for the viewed area. CityRover has built-in destination choices for selected Malaysian cities; when GPS selects a different city, choose the desired destination from that city's list.
 
 This folder contains a copy of the app sources. Copy updated files from the project root into this folder when the main app changes.
